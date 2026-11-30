@@ -1,14 +1,18 @@
 import { applyReturnCard, DomainRuleError } from '@munchinking/domain';
 import {
   MAX_HAND_SIZE,
+  createUserInputSchema,
   cursorPaginationInputSchema,
+  dealCardInputSchema,
   movementTypeSchema,
   returnCardInputSchema,
   sendAdminNoticeInputSchema,
   uuidSchema
 } from '@munchinking/shared';
 import { TRPCError } from '@trpc/server';
+import { hashPassword } from '../security/password';
 import { getActiveSeason, changesOf, isUniqueConstraintError } from '../services/data';
+import { dealCard, getDealOptions } from '../services/targeted-deal';
 import { getHistoryPage } from './history';
 import { adminProcedure, router } from '../trpc/trpc';
 import { newId, nowIso } from '../utils/ids';
@@ -21,8 +25,8 @@ const adminHistoryInput = cursorPaginationInputSchema.extend({
 export const adminRouter = router({
   roster: adminProcedure.query(async ({ ctx }) => {
     const { results } = await ctx.env.DB.prepare(
-      `SELECT m.id, m.display_name AS displayName, m.is_active AS isActive, COUNT(c.id) AS handCount
-       FROM manager m
+      `SELECT m.id, m.display_name AS displayName, (m.is_active AND u.is_active) AS isActive, COUNT(c.id) AS handCount
+       FROM manager m JOIN user u ON u.id = m.user_id
        LEFT JOIN season s ON s.league_id = m.league_id AND s.is_active = 1
        LEFT JOIN card_copy c ON c.season_id = s.id AND c.current_manager_id = m.id AND c.location = 'HAND'
        WHERE m.league_id = ? GROUP BY m.id ORDER BY m.display_name COLLATE NOCASE, m.id`
@@ -31,6 +35,39 @@ export const adminRouter = router({
       .all<{ id: string; displayName: string; isActive: number; handCount: number }>();
     return { managers: results.map((row) => ({ ...row, isActive: row.isActive === 1 })) };
   }),
+
+  createUser: adminProcedure.input(createUserInputSchema).mutation(async ({ ctx, input }) => {
+    const db = ctx.env.DB;
+    const userId = newId();
+    const managerId = newId();
+    const timestamp = nowIso();
+    const displayName = input.displayName ?? input.username;
+    const passwordHash = await hashPassword(input.password);
+    try {
+      // D1 batches are transactional: the account and its manager record are created together.
+      await db.batch([
+        db.prepare(
+          `INSERT INTO user (id, username, password_hash, role, is_active, created_at, updated_at)
+           VALUES (?, ?, ?, 'MANAGER', 1, ?, ?)`
+        ).bind(userId, input.username, passwordHash, timestamp, timestamp),
+        db.prepare(
+          `INSERT INTO manager (id, user_id, league_id, display_name, team_name, avatar_url, is_active, created_at)
+           VALUES (?, ?, ?, ?, NULL, NULL, 1, ?)`
+        ).bind(managerId, userId, ctx.auth.manager.leagueId, displayName, timestamp)
+      ]);
+    } catch (error) {
+      if (isUniqueConstraintError(error)) {
+        throw new TRPCError({ code: 'CONFLICT', message: 'Ya existe una cuenta con ese nombre de usuario.' });
+      }
+      throw error;
+    }
+    ctx.resHeaders.set('Cache-Control', 'no-store');
+    return { userId, managerId, username: input.username, displayName };
+  }),
+
+  dealOptions: adminProcedure.query(({ ctx }) => getDealOptions(ctx.env.DB, ctx.auth.manager.leagueId)),
+  dealCard: adminProcedure.input(dealCardInputSchema).mutation(({ ctx, input }) =>
+    dealCard(ctx.env.DB, ctx.auth.manager.leagueId, ctx.auth.user.id, input)),
 
   history: adminProcedure.input(adminHistoryInput).query(async ({ ctx, input }) => {
     const season = await getActiveSeason(ctx.env.DB, ctx.auth.manager.leagueId);

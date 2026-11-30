@@ -7,7 +7,8 @@ APP_TIMEZONE = "Europe/Madrid"
 APP_ORIGIN = "http://localhost:5173"
 
 [triggers]
-crons = ["0 7 * * MON"]
+# Monday 06:30 UTC reviews the official calendar; 07:00 UTC distributes the weekly cards.
+crons = ["30 6 * * MON", "0 7 * * MON"]
 
 [[d1_databases]]
 binding = "DB"

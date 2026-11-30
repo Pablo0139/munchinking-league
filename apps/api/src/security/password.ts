@@ -57,7 +57,8 @@ export async function hashPassword(
   password: string,
   options: { iterations?: number; salt?: Uint8Array } = {}
 ): Promise<string> {
-  const iterations = options.iterations ?? 210_000;
+  // Workers Web Crypto supports at most 100,000 PBKDF2 iterations per derivation.
+  const iterations = options.iterations ?? 100_000;
   const salt = options.salt ?? crypto.getRandomValues(new Uint8Array(16));
   const hash = await derivePasswordKey(password, salt, iterations, 32);
   return `${HASH_PREFIX}$${iterations}$${toHex(salt)}$${toHex(hash)}`;

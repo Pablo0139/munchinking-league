@@ -174,7 +174,8 @@ export const cardsRouter = router({
     return {
       card: result.updatedCardCopy,
       movement: result.movement,
-      whatsappMessage: result.whatsappMessage
+      whatsappMessage: result.whatsappMessage,
+      roll: official?.resolved.roll ? { ...official.resolved.roll, summary: official.resolved.summary } : null
     };
   }),
 

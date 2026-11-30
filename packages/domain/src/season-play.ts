@@ -12,6 +12,7 @@ export interface SeasonPlayContext {
 
 export interface SeasonPlayResult {
   summary: string;
+  roll?: { sides: 5 | 6; faces: number[] };
   targetLabel: string | null;
   targetManagerId: string | null;
   details: string[];
@@ -66,12 +67,16 @@ export function resolveSeasonPlay(card: SeasonCard, choices: Record<string, stri
   if (!Number.isFinite(now.getTime()) || !/(?:Z|[+-]\d\d:\d\d)$/u.test(context.nowIso)) invalid('Se requiere una fecha con zona horaria.');
   const local = Object.fromEntries(madrid.formatToParts(now).map(p => [p.type, p.value]));
   const after = (days: number) => new Date(now.getTime() + days * dayMs).toISOString();
-  const roll = (sides: number) => {
-    const n = (context.roll ?? cryptoRoll)(sides);
-    if (!Number.isInteger(n) || n < 1 || n > sides) invalid(`Tirada d${sides} no válida.`);
-    return n;
-  };
   const result: SeasonPlayResult = { summary: card.description, targetManagerId: null, targetLabel: null, details: [] };
+  const rollDice = (sides: 5 | 6, count = 1) => {
+    const faces = Array.from({ length: count }, () => {
+      const n = (context.roll ?? cryptoRoll)(sides);
+      if (!Number.isInteger(n) || n < 1 || n > sides) invalid(`Tirada d${sides} no válida.`);
+      return n;
+    });
+    result.roll = { sides, faces };
+    return faces;
+  };
   const values: Record<string, string> = Object.create(null);
   const players = new Set<string>();
   const managers: string[] = [];
@@ -143,23 +148,23 @@ export function resolveSeasonPlay(card: SeasonCard, choices: Record<string, stri
       break;
     }
     case 'tragaperras': {
-      const dice = [roll(5), roll(5), roll(5)], stake = Number(choices.amount) * 1_000_000;
+      const dice = rollDice(5, 3), stake = Number(choices.amount) * 1_000_000;
       const distinct = new Set(dice).size, percent = distinct === 1 ? 300 : distinct === 2 ? 150 : 0;
       result.summary = `Apuesta: ${eur(stake)}. 3d5: ${dice.join(', ')} (${['', 'trío', 'pareja', 'tres distintas'][distinct]}). Retorno total (${percent} %): ${eur(stake * percent / 100)}. Neto: ${eur(stake * (percent - 100) / 100)}.`;
       break;
     }
     case 'cheque-misterioso': {
-      const face = roll(6);
+      const face = rollDice(6)[0]!;
       result.summary = `D6: ${face}. Abonar ${eur(face * 1_000_000)}.`;
       break;
     }
     case 'esclavitud': {
-      const face = roll(6);
+      const face = rollDice(6)[0]!;
       result.summary = `D6: ${face}. Próximo pago de salarios: ${face === 6 ? 'el doble' : '0 €'}.`;
       break;
     }
     case 'sobre-trucado': {
-      const face = roll(6);
+      const face = rollDice(6)[0]!;
       result.targetLabel = values[`player${face}`]!;
       result.summary = `Sobre ${values.pack}, d6: ${face}. Sustituir el futbolista del sobre por ${result.targetLabel}.`;
       check = 'Verificar el pago del sobre y que los seis futbolistas estén libres y cumplan sus criterios.';

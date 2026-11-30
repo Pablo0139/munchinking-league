@@ -1,6 +1,18 @@
 # Calendario opcional T26/27
 
-`calendar.list()` devuelve `{ seasonId, zone, rounds }` para la temporada activa de la liga del administrador. `calendar.save({ seasonId, roundNumber, expectedRevision, firstStart, lastStart, endAt, endKind })` devuelve `{ revision }`. Revisión 0 crea; una revisión positiva actualiza solo si todavía coincide. No hay borrado, importación ni carga inicial. Introducir minutos civiles de Europe/Madrid; se permite `+01:00` o `+02:00` si concuerda con esa hora. Una hora repetida exige desfase y una hora inexistente se rechaza. Los instantes devueltos son UTC ISO con milisegundos.
+`calendar.list()` devuelve `{ seasonId, zone, rounds }` para la temporada activa de la liga del administrador. `calendar.save({ seasonId, roundNumber, expectedRevision, firstStart, lastStart, endAt, endKind })` devuelve `{ revision }`. Revisión 0 crea; una revisión positiva actualiza solo si todavía coincide. No hay borrado ni importación manual: la carga la hace la sincronización semanal (siguiente sección). Introducir minutos civiles de Europe/Madrid; se permite `+01:00` o `+02:00` si concuerda con esa hora. Una hora repetida exige desfase y una hora inexistente se rechaza. Los instantes devueltos son UTC ISO con milisegundos.
+
+## Sincronización semanal
+
+Cada lunes a las 06:30 UTC (cron `30 6 * * MON`, una hora antes del reparto de las 07:00) el Worker revisa el calendario de LaLiga y lo vuelca en la agenda de la temporada activa (`apps/api/src/services/official-calendar-sync.ts`). Fuente: API pública de Biwenger (`cf.biwenger.com/api/v2`, competición `la-liga`).
+
+- Solo se cargan las jornadas regulares («Jornada N»). La ventana de cada una sale únicamente de sus partidos originales: `primer inicio` y `último inicio` son el mínimo y el máximo; `fin` es el último inicio + 2 h y siempre se guarda como `planned`. Los partidos aplazados, que la API devuelve dentro de la jornada original con otra fecha, no la estiran.
+- Una jornada sin partidos con fecha no se carga. Las horas de jornadas lejanas son provisionales (un único horario para todos los partidos) y se corrigen en las siguientes ejecuciones.
+- Una jornada cuya ventana no puede ordenarse respecto a las demás (por ejemplo, una jornada casi entera aplazada con dos partidos adelantados) no se carga: se conserva la subsecuencia cronológica más larga por número de jornada y el resto se registra en `outOfOrder`. Si hace falta, se introduce a mano con `calendar.save`.
+- Las filas con `endKind: 'actual'` no se tocan nunca. Una fila `planned` se reescribe (con `revision + 1`) si el calendario oficial cambia, **incluidas las ediciones manuales previstas**.
+- Todas las escrituras van en un único `batch` atómico. Si la temporada oficial no coincide con la activa, la respuesta es inesperada o la API falla, no se escribe nada y el cron falla (visible en los logs del Worker).
+- El resumen `{ inserted, updated, unchanged, skipped, outOfOrder }` se registra en el log de cada ejecución.
+- Presupuesto por ejecución: 1 petición de temporada + 1 por jornada regular (39) y 3 consultas a D1. Medido en un cron real en staging (plan Free): `ok`, 52 ms de CPU. El plan Free admite 5 crones por cuenta y 50 subrequests por invocación; con 2 crones por entorno quedan en uso 4 de 5.
 
 ## Integración del servidor
 

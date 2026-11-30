@@ -6,10 +6,13 @@ export const isUnauthorized = (error: unknown) =>
   error instanceof TRPCClientError && error.data?.code === 'UNAUTHORIZED';
 
 // A full navigation also drops the previous manager's router state and open dialogs.
-export function leaveSession() {
+function redirectToLogin(url: string) {
   queryClient.clear();
-  window.location.replace('/login');
+  window.location.replace(url);
 }
+
+export const leaveSession = () => redirectToLogin('/login');
+export const leaveSessionAfterPasswordChange = () => redirectToLogin('/login?passwordChanged=1');
 
 function handlePrivateError(error: unknown) {
   if (isUnauthorized(error) && window.location.pathname !== '/login') {

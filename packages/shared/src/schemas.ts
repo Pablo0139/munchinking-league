@@ -25,10 +25,28 @@ export const isoWeekKeySchema = z
   .string()
   .regex(/^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$/, 'Invalid ISO week key (expected YYYY-Www)');
 
+// Any non-empty password is accepted; the upper bound only caps request size.
+export const MAX_PASSWORD_LENGTH = 128;
+export const passwordSchema = z.string().min(1).max(MAX_PASSWORD_LENGTH);
+
 export const loginInputSchema = z.object({
   username: z.string().trim().min(2).max(64),
-  password: z.string().min(8).max(128)
+  password: passwordSchema
 });
+
+export const changePasswordInputSchema = z.object({
+  currentPassword: passwordSchema,
+  newPassword: passwordSchema
+}).strict();
+
+export const createUserInputSchema = z.object({
+  username: z.string().trim().min(2).max(64)
+    .regex(/^[\p{L}\p{N}._-]+$/u, 'Usa solo letras, números, punto, guion o guion bajo, sin espacios.')
+    .transform(username => username.toLocaleLowerCase('es-ES')),
+  displayName: z.string().trim().min(2).max(64).optional(),
+  password: passwordSchema
+}).strict();
+export type CreateUserInput = z.input<typeof createUserInputSchema>;
 
 export const playCardInputSchema = z.object({
   cardCopyId: uuidSchema,
@@ -53,6 +71,14 @@ export const returnCardInputSchema = z.object({
   movementId: uuidSchema,
   reason: z.string().trim().min(1).max(MAX_MOVEMENT_NOTES_LENGTH).optional()
 });
+
+export const dealCardInputSchema = z.object({
+  requestId: uuidSchema,
+  seasonId: uuidSchema,
+  managerId: uuidSchema,
+  cardDefinitionId: uuidSchema
+}).strict();
+export type DealCardInput = z.infer<typeof dealCardInputSchema>;
 
 export const sendAdminNoticeInputSchema = z.object({
   title: z.string().trim().min(3).max(100),

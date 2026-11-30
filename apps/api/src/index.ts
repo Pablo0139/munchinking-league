@@ -2,6 +2,7 @@ import { fetchRequestHandler } from '@trpc/server/adapters/fetch';
 import { computeIsoWeekKey } from '@munchinking/domain';
 import { appRouter } from './routers/index';
 import { executeDistribution } from './services/distribution';
+import { OFFICIAL_CALENDAR_CRON, syncActiveSeasonCalendar } from './services/official-calendar-sync';
 import { createTrpcContext, type WorkerEnv } from './trpc/context';
 
 function buildCorsHeaders(req: Request, env: WorkerEnv): Headers {
@@ -62,6 +63,18 @@ export default {
   },
 
   async scheduled(controller: ScheduledController, env: WorkerEnv): Promise<void> {
+    if (controller.cron === OFFICIAL_CALENDAR_CRON) {
+      try {
+        const summary = await syncActiveSeasonCalendar(env.DB);
+        if (!summary) console.warn('[scheduled] No active season; calendar sync skipped.');
+        else console.info('[scheduled] Official calendar reviewed.', JSON.stringify(summary));
+      } catch (error) {
+        console.error('[scheduled] Official calendar sync failed.', error);
+        throw error;
+      }
+      return;
+    }
+
     const scheduledAt = new Date(controller.scheduledTime);
     const weekKey = computeIsoWeekKey(scheduledAt, env.APP_TIMEZONE ?? 'Europe/Madrid');
     const activeLeague = await env.DB.prepare(

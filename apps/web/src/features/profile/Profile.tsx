@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { leaveSession } from '../../lib/session';
 import { trpcClient } from '../../lib/trpc';
 import { PanelError, ScreenHeading, tableKey, type Session } from '../table/shared';
+import { ChangePasswordForm } from './ChangePasswordForm';
 
 function Avatar({ name, url }: { name: string; url: string | null }) {
   const [failed, setFailed] = useState(false);
@@ -53,6 +54,7 @@ export function Profile({ session }: { session: Session }) {
           </dl>
         )}
       </section>
+      <ChangePasswordForm username={session.user.username} />
       <button type="button" className="ml-primary" disabled={logout.isPending} onClick={() => logout.mutate()}>
         {logout.isPending ? 'Cerrando sesión…' : 'Cerrar sesión'}
       </button>

@@ -58,6 +58,9 @@ export function Login() {
         <p className="ml-muted">
           Consulta tu mano y juega tus cartas en la mesa de la liga.
         </p>
+        {new URLSearchParams(window.location.search).get('passwordChanged') === '1' && (
+          <p role="status">Contraseña actualizada. Inicia sesión con tu nueva contraseña.</p>
+        )}
         <form onSubmit={submit}>
           <label>
             Usuario
@@ -77,7 +80,6 @@ export function Login() {
               name="password"
               type="password"
               required
-              minLength={8}
               maxLength={128}
               autoComplete="current-password"
             />

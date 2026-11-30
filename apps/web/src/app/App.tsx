@@ -5,17 +5,19 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  lazyRouteComponent,
   redirect,
   useRouter,
 } from '@tanstack/react-router';
 import { Login } from '../features/auth/Login';
-import { Admin } from '../features/admin/Admin';
 import { History } from '../features/history/History';
 import { Library } from '../features/library/Library';
 import { Notifications } from '../features/notifications/Notifications';
 import { Profile } from '../features/profile/Profile';
 import { Home, LeagueLayout } from '../features/table/LeagueTable';
 import { queryClient, sessionQuery } from '../lib/session';
+
+const Admin = lazyRouteComponent(() => import('../features/admin/Admin'), 'Admin');
 
 function ConnectionError() {
   const router = useRouter();

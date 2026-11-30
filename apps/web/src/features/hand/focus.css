@@ -47,6 +47,13 @@
 .ml-focus button:disabled { opacity: .55; cursor: not-allowed; }
 .ml-focus :focus-visible { outline: 3px solid #6d28d9; outline-offset: 2px; }
 .ml-focus [role='alert'] { color: #a31036; }
+.ml-roll { padding: 1rem; border: 1px solid #d9c9ee; border-radius: 1rem; background: #f7f3fc; text-align: center; }
+.ml-roll__dice { display: flex; justify-content: center; gap: .55rem; margin: .85rem 0; }
+.ml-roll__face { display: grid; place-items: center; width: min(19vw, 3.8rem); aspect-ratio: 1;
+  border: 2px solid #7651a1; border-radius: .85rem; background: #fff; color: #42216b;
+  box-shadow: 0 3px 0 #d9c9ee; font-size: 2rem; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ml-roll[data-phase='final'] .ml-roll__face { color: #fff; background: #4c1d78; border-color: #4c1d78; }
+.ml-roll p { margin-bottom: 0; }
 @media (min-width: 40rem) {
   .ml-focus { inset: 0; margin: auto; border-radius: 1.25rem; }
 }

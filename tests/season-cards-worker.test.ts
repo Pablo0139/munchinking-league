@@ -86,6 +86,8 @@ it('dos jugadas simultáneas de Cheque publican un único D6 y el mismo importe 
   expect(e).toMatchObject({ effective_slug: 'cheque-misterioso', mirror_source_id: null });
   const face = /D6:\s*([1-6])\b/i.exec(e.summary)?.[1];
   expect(face).toBeDefined();
+  expect(winner.roll).toEqual({ sides: 6, faces: [Number(face)], summary: e.summary });
+  expect(pair.find(r => r.response.status === 409)!.body).not.toHaveProperty('result');
   expect(e.summary).toContain(`${face}.000.000`);
   expect(winner.whatsappMessage).toContain(e.summary);
   const db = await database();
@@ -97,11 +99,29 @@ it('dos jugadas simultáneas de Cheque publican un único D6 y el mismo importe 
   })]);
 });
 
+it.each(['tragaperras', 'sobre-trucado', 'esclavitud'])('la animación de %s recibe las caras del efecto registrado', async slug => {
+  const choices: Choices = {};
+  if (slug === 'tragaperras') choices.amount = '3';
+  if (slug === 'sobre-trucado') {
+    choices.pack = 'Bronce';
+    for (let i = 1; i <= 6; i++) choices[`player${i}`] = `Jugador ${i}`;
+  }
+  const { movement, roll, whatsappMessage } = await play(sender, await deal(sender, slug), choices);
+  const { summary } = await effect(movement.id);
+  expect(roll.sides).toBe(slug === 'tragaperras' ? 5 : 6);
+  expect(roll.faces).toHaveLength(slug === 'tragaperras' ? 3 : 1);
+  for (const face of roll.faces) expect(Number.isInteger(face) && face >= 1 && face <= roll.sides).toBe(true);
+  expect(roll.summary).toBe(summary);
+  expect(summary.toLowerCase()).toContain(`${slug === 'tragaperras' ? '3d5' : 'd6'}: ${roll.faces.join(', ')}`);
+  expect(whatsappMessage).toContain(summary);
+  if (slug === 'sobre-trucado') expect(movement.targetLabel).toBe(choices[`player${roll.faces[0]}`]);
+});
+
 it('Mus obliga a descartar la épica antes de poder jugar la rara', async () => {
   const mus = await deal(sender, 'mus');
   const common = await deal(target, 'capitan-obligatorio'), rare = await deal(target, 'cheque-misterioso');
   const epic = await deal(target, 'cambio-de-puntuacion');
-  await play(sender, mus);
+  expect((await play(sender, mus)).roll).toBeNull();
   await rejects(target, payload(rare));
   for (const cardCopyId of [common, rare]) await rejects(target, { cardCopyId }, 'cards.discard');
   expect((await ok('cards.discard', 'POST', target.cookie, { cardCopyId: epic })).movement)

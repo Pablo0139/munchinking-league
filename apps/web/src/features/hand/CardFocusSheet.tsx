@@ -12,6 +12,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { trpcClient } from '../../lib/trpc';
 import { Card, type HandCard } from './CardFan';
 import { OfficialPlayForm } from './OfficialPlayForm';
+import { RollReveal } from './RollReveal';
 import './focus.css';
 
 type Props = { card: HandCard; actorId: string; onClose: () => void; onChanged: () => void };
@@ -57,8 +58,8 @@ function FocusDialog({ card, actorId, onClose, onChanged }: Props) {
     networkMode: 'always',
     mutationFn: async (action: Action) => {
       if (action.kind === 'play') {
-        const { whatsappMessage } = await trpcClient.cards.play.mutate(action.input);
-        return { kind: 'played' as const, whatsappMessage };
+        const { whatsappMessage, roll } = await trpcClient.cards.play.mutate(action.input);
+        return { kind: 'played' as const, whatsappMessage, roll };
       }
       await trpcClient.cards.discard.mutate(action.input);
       return { kind: 'discarded' as const };
@@ -124,6 +125,11 @@ function FocusDialog({ card, actorId, onClose, onChanged }: Props) {
     inspect: face.name, play: 'Confirmar jugada', discard: 'Confirmar descarte',
     played: 'Carta jugada', discarded: 'Carta descartada', conflict: 'La mano ha cambiado'
   };
+  const message = write.data?.kind === 'played' && <>
+    <label>Mensaje para WhatsApp<textarea ref={preview} readOnly rows={5} value={write.data.whatsappMessage} /></label>
+    <button type="button" className="ml-focus__primary" onClick={copyMessage}>Copiar mensaje para WhatsApp</button>
+    <p role="status">{copyStatus}</p>
+  </>;
   return (
     <dialog ref={dialog} className="ml-focus" aria-labelledby={titleId}
       onCancel={(event) => { event.preventDefault(); if (!write.isPending) onClose(); }}>
@@ -180,11 +186,8 @@ function FocusDialog({ card, actorId, onClose, onChanged }: Props) {
       </form>}
       {screen === 'conflict' && <p role="alert">{write.error?.message} Cierra para revisar la mano actualizada.</p>}
       {screen === 'discarded' && <><p>La carta ha vuelto al mazo sin aplicar su efecto.</p>{compensation}</>}
-      {write.data?.kind === 'played' && <>
-        <label>Mensaje para WhatsApp<textarea ref={preview} readOnly rows={5} value={write.data.whatsappMessage} /></label>
-        <button type="button" className="ml-focus__primary" onClick={copyMessage}>Copiar mensaje para WhatsApp</button>
-        <p role="status">{copyStatus}</p>
-      </>}
+      {write.data?.kind === 'played' && write.data.roll
+        ? <RollReveal roll={write.data.roll}>{message}</RollReveal> : message}
     </dialog>
   );
 }

@@ -20,6 +20,7 @@ describe('contrato de las 33 cartas oficiales', () => {
         money: '12345', text: 'Club Norte', player: `Jugador ${f.key}`, choice: ''
       })[f.kind]]));
       const r = play(card.slug, choices, { mirror });
+      if (!['cheque-misterioso', 'esclavitud', 'sobre-trucado', 'tragaperras'].includes(card.slug)) expect(r.roll).toBeUndefined();
       expect(r.summary).not.toBe('');
       expect(r.details.join('\n')).toContain(r.summary);
       expect(r.details.join('\n')).not.toMatch(/id-[ab]/);
@@ -49,15 +50,19 @@ describe('contrato de las 33 cartas oficiales', () => {
       const roll = vi.fn(() => faces[i++]!);
       const r = play('tragaperras', { amount: '3' }, { roll });
       expect(roll.mock.calls).toEqual([[5], [5], [5]]);
+      expect(r.roll).toEqual({ sides: 5, faces });
       expect(r.summary).toContain(faces.join(', '));
       expect(r.summary).toContain(`: ${total}. Neto: ${net}.`);
     });
   it('resuelve los d6 y la selección del sobre', () => {
     const roll = vi.fn(() => 6);
-    expect(play('cheque-misterioso', {}, { roll }).summary).toContain('6.000.000 €');
-    expect(play('esclavitud', {}, { roll }).summary).toContain('el doble');
+    const cheque = play('cheque-misterioso', {}, { roll }), salary = play('esclavitud', {}, { roll });
+    const envelope = play('sobre-trucado', pack, { roll });
+    for (const result of [cheque, salary, envelope]) expect(result.roll).toEqual({ sides: 6, faces: [6] });
+    expect(cheque.summary).toContain('6.000.000 €');
+    expect(salary.summary).toContain('el doble');
     expect(play('esclavitud', {}, { roll: () => 5 }).summary).toContain('0 €');
-    expect(play('sobre-trucado', pack, { roll }).targetLabel).toBe('Unai');
+    expect(envelope.targetLabel).toBe('Unai');
     expect(roll.mock.calls).toEqual([[6], [6], [6]]);
   });
   it('rechaza la zona de sesgo antes de reducir el entero aleatorio', () => {

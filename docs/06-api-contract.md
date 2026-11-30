@@ -130,6 +130,14 @@ Si no existe una sesión válida, devolverá un error de autenticación.
 
 ---
 
+## 4.4 auth.changePassword
+
+Mutación autenticada para mánagers y administradores. Recibe solo `currentPassword` y `newPassword`: nunca un usuario destino. La nueva puede ser cualquier texto no vacío de hasta 128 caracteres, incluso igual a la actual; los espacios no se recortan. La confirmación de la nueva se compara en el formulario de **Perfil** y no se envía.
+
+Si la contraseña actual no coincide (`FORBIDDEN`) o los datos no son válidos (`BAD_REQUEST`), la cuenta y sus sesiones no cambian. Al aceptar, sustituye el hash y revoca todas las sesiones de esa cuenta en la misma transacción, caduca la cookie del navegador y devuelve `{ success: true }`. Para entrar otra vez se necesita la nueva contraseña. No es un procedimiento de recuperación de credenciales olvidadas.
+
+---
+
 # 5. Manager Router
 
 Agrupa las operaciones relacionadas con el manager autenticado.
@@ -238,8 +246,9 @@ Tras leer la copia y resolver la jugada, un único `db.batch` mueve `HAND → DE
 - `card: CardCopy`
 - `movement: CardMovement`
 - `whatsappMessage: string`
+- `roll: { sides: 5 | 6, faces: number[], summary: string } | null`. Solo en jugadas aceptadas con tirada: Tragaperras devuelve tres caras de 1 a 5 en orden; Cheque Misterioso, Esclavitud y Sobre trucado devuelven una de 1 a 6. El resumen es el registrado y compartido por WhatsApp. En las demás jugadas el valor es `null`.
 
-La carta queda jugada inmediatamente.
+La carta queda jugada inmediatamente. La animación del cliente revela las caras confirmadas, sin enviar tiradas ni recalcular el efecto. Con movimiento reducido muestra directamente el resultado.
 
 No existe ningún estado `PENDING`, `WAITING_VALIDATION` o equivalente.
 
@@ -638,6 +647,26 @@ Envía un aviso administrativo interno a un manager específico o a todos los ma
 
 `query` exclusiva de `ADMIN`, **sin entrada**. Devuelve `{ managers }` con los mánagers de la liga, también los inactivos. Cada elemento contiene `id: UUID`, `displayName: string`, `isActive: boolean` y `handCount: number` (cartas en mano de la temporada activa). El panel usa esta lista para filtrar el historial y elegir destinatarios.
 
+`isActive` requiere que tanto la ficha del mánager como su cuenta estén activas.
+
+## 11.5 Entrega dirigida: admin.dealOptions y admin.dealCard
+
+Desde **Administración → Entrega dirigida**, el administrador elige un mánager y una carta por nombre, revisa el destinatario y confirma una sola entrega. El destinatario recibe un aviso para descubrir la carta en su mano. No consume ni crea el lote semanal.
+
+- `admin.dealOptions` (`query`, solo `ADMIN`): devuelve `{ seasonId, cards: [{ cardDefinitionId, name, availableCopies }] }`. Solo cuenta copias disponibles en el mazo de la temporada activa y de definiciones habilitadas. Sin temporada: `{ seasonId: null, cards: [] }`.
+- `admin.dealCard` (`mutation`, solo `ADMIN`): recibe `{ requestId, seasonId, managerId, cardDefinitionId }` (UUID) y devuelve `{ movementId, cardCopyId }`. Solo entrega a una cuenta y un mánager activos de la misma liga con menos de tres cartas. La copia, el movimiento `DISTRIBUTED` con autor y el aviso `CARD_DISTRIBUTED` se guardan juntos.
+- Cada confirmación usa un `requestId` nuevo. Reintentar la misma confirmación devuelve el recibo original sin mover ni notificar de nuevo. Si cambian los datos del intento o ya no hay temporada, hueco o copia válidos para una entrega nueva, devuelve `CONFLICT` sin repartir.
+
+## 11.6 admin.createUser
+
+`mutation` exclusiva de `ADMIN`, usada en **Administración → Alta de mánager**. Recibe solo `{ username, displayName?, password }`; cualquier otro campo (rol, liga…) se rechaza con `BAD_REQUEST`.
+
+- `username`: se recortan espacios exteriores, 2–64 caracteres de letras, números, `.`, `_` o `-`, y se guarda en minúsculas (`es-ES`), igual que en `auth.login`.
+- `displayName`: opcional, 2–64 caracteres recortados; si falta se usa el `username`.
+- `password`: contraseña inicial, cualquier texto no vacío de hasta 128 caracteres, sin recortar. Se guarda solo el hash PBKDF2 con sal aleatoria.
+
+Crea en el mismo lote D1 la cuenta con rol `MANAGER` activa y su ficha de mánager activa en la liga del administrador. Devuelve `{ userId, managerId, username, displayName }`. Un usuario ya existente (sin distinguir mayúsculas) devuelve `CONFLICT` sin modificar la cuenta original. No crea administradores ni reparte cartas; el nuevo mánager puede cambiar su contraseña desde Perfil.
+
 ---
 
 # 12. Autorización
@@ -680,6 +709,7 @@ Puede realizar todas las operaciones de `MANAGER` y además:
 - Ejecutar repartos.
 - Consultar el historial completo.
 - Devolver cartas.
+- Dar de alta mánagers con contraseña inicial.
 - Acceder a las funciones administrativas.
 
 ---
@@ -799,3 +829,5 @@ En `cards.play` una ventana local cerrada rechaza la jugada; abierta acredita so
 | 1.2     | Se documentan `isReturned` y el filtro `activeOnly` del historial público, el detalle de carta del reparto personal y la lectura idempotente de avisos. |
 | 1.3     | Se precisa el contrato administrativo de plantilla, devolución y reparto semanal según los routers locales de Fase 5. |
 | 1.4     | Se distinguen jugada oficial e histórica, consulta dirigida de Espejo, obligación Mus, protecciones y calendario administrativo opcional. |
+| 1.5     | Se añade `admin.createUser` para el alta de mánagers con contraseña inicial. |
+| 1.6     | Se eliminan los requisitos de contraseña: login, cambio y alta aceptan cualquier texto no vacío de hasta 128 caracteres. |
