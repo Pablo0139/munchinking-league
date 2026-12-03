@@ -62,25 +62,41 @@ Consulta el índice maestro en [`docs/README.md`](./docs/README.md):
 - [`docs/06-api-contract.md`](./docs/06-api-contract.md) — Contrato completo de procedimientos tRPC.
 - [`docs/07-project-structure.md`](./docs/07-project-structure.md) — Organización detallada de paquetes y capas.
 - [`docs/08-design-system.md`](./docs/08-design-system.md) — Sistema de diseño, anatomía de cartas, rarezas y PWA.
-- [`docs/09-card-catalog-and-templates.md`](./docs/09-card-catalog-and-templates.md) — Plantillas de WhatsApp y catálogo semilla de cartas.
+- [`docs/09-card-catalog-and-templates.md`](./docs/09-card-catalog-and-templates.md) — Plantillas de WhatsApp y catálogo oficial T26/27 (33 cartas).
 - [`docs/10-roadmap-and-execution-plan.md`](./docs/10-roadmap-and-execution-plan.md) — Plan de infraestructura Cloudflare y ejecución por fases.
+- [`docs/11-manual-puesta-a-produccion.md`](./docs/11-manual-puesta-a-produccion.md) — **Manual paso a paso de puesta a producción** (desde staging hasta Go-Live).
+- [`docs/12-manual-mantenimiento-actual.md`](./docs/12-manual-mantenimiento-actual.md) — **Manual de mantenimiento de la aplicación actual** (local y staging/`develop`).
+- [`docs/13-manual-mantenimiento-final.md`](./docs/13-manual-mantenimiento-final.md) — **Manual de mantenimiento de la aplicación final** (operación en producción).
 
 ---
 
-## Estado y próximo paso
+## Estado actual (03/12/2026)
 
-La Fase 3 incorpora acceso por sesión, mano privada, juego y descarte con confirmación, mensaje para WhatsApp y carrusel público. El [preview de develop](https://develop.munchinking-league.pages.dev/login) utiliza el Worker de staging bajo el mismo origen. Las cuentas de la semilla **solo se utilizan en local**.
+El proyecto tiene **Fases 1 a 5 completas y desplegadas en staging** (`develop`), con **295/295 pruebas en verde** (21 suites Vitest) y el catálogo oficial **Temporada 2026/2027** operativo (33 cartas, 71 copias: 11 comunes × 3, 16 raras × 2, 6 épicas × 1):
 
-**Fase 4 verificada en local (20/11/2026).** Sobre `develop`, se conserva la Fase 3 y se añaden la biblioteca con búsqueda y filtro de rareza, el historial público y personal paginado, la lectura de avisos sincronizada entre pestañas y el perfil con cuatro métricas. Vitest: 20/20; lint, typecheck y build correctos. No hubo commit, push ni despliegue de Fase 4: el preview sigue en la entrega anterior. Para publicar esta entrega, el Worker y la web deben ser de la misma versión.
+- **Frontend Staging (Pages Preview):** [https://develop.munchinking-league.pages.dev](https://develop.munchinking-league.pages.dev/login) con proxy mismo origen `/trpc/*` al Worker `munchinking-api-staging`.
+- **Funcionalidades activas en staging:** acceso y cambio de contraseña (`/profile`), mano privada en abanico con animación de tiradas, reglas locales de Mus/escudos/ventanas horarias, biblioteca de 33 cartas con ilustraciones WebP empaquetadas en Vite (13 ilustraciones propias + 20 con tinta oficial por defecto), historial público y personal, notificaciones con revelación animada, y panel `/admin` (reparto semanal, entrega dirigida, auditoría y devoluciones, comunicados, alta de mánagers y calendario oficial).
+- **Automatización semanal verificada en staging:** cron `30 6 * * MON` (sincronización del calendario LaLiga desde Biwenger) y cron `0 7 * * MON` (reparto semanal automático ejecutado con éxito en `2026-W49`).
+- **Pendiente para Producción:** aprovisionar `munchinking-db`, `munchinking-api` y `main` en Pages, completar QA en dispositivos físicos y opcionalmente ilustrar las 20 cartas restantes. Todo el detalle paso a paso está en [`docs/11-manual-puesta-a-produccion.md`](./docs/11-manual-puesta-a-produccion.md).
 
-Para trabajar en local, desde la raíz y con Node 22+ y Corepack: instalar (`corepack pnpm install --frozen-lockfile`), preparar D1 local (`corepack pnpm db:setup:local`) y arrancar en dos terminales `corepack pnpm dev:api` y `corepack pnpm dev:web`. Abrir `http://localhost:5173`. La semilla comienza con las cartas en el mazo: una mano vacía es el estado esperado antes del reparto.
+## Arranque rápido en local
 
-**Si ya tienes datos locales**, ejecuta `corepack pnpm db:migrate:local` desde la raíz en lugar de `db:setup:local`. Aplica las migraciones pendientes sin volver a sembrar D1. En cada entorno, la migración `0001` debe aplicarse **antes** de arrancar o desplegar el nuevo Worker.
+Con Node 22+ y Corepack desde la raíz del repositorio:
 
-**Catálogo T26/27.** En una D1 dev existente y migrada, ejecuta `corepack pnpm db:catalog:local` desde la raíz. Para generar y revisar el SQL sin aplicarlo, usa `corepack pnpm db:catalog:sql`. El actualizador reconoce los IDs de la liga y temporada del seed dev; si no existen, no carga nada. No crea cuentas, no cambia credenciales ni resiembra manos. En una D1 local **nueva**, `corepack pnpm db:setup:local` carga directamente las 33 definiciones oficiales y ninguna demo.
+```powershell
+corepack pnpm install --frozen-lockfile
+corepack pnpm db:setup:local     # En D1 local nueva (si ya existe, usar db:migrate:local)
+corepack pnpm dev:api            # Terminal 1 (http://127.0.0.1:8787)
+corepack pnpm dev:web            # Terminal 2 (http://localhost:5173)
+```
 
-La dotación operativa es de 3 copias por común, 2 por rara y 1 por épica: 71 copias para las 33 cartas. Los IDs estables permiten repetir la carga sin duplicar ni recuperar cartas en mano. Se retiran globalmente solo las 13 definiciones originales de demostración (por ID y slug), sin borrar sus copias, movimientos ni avisos. Las demos que estén en mano se pueden jugar o descartar; al volver al mazo no se reparten. La biblioteca solo muestra cartas habilitadas con copias en la temporada activa.
+Verificación completa en local (Windows):
 
-**Fase 5 verificada en local (20/11/2026).** Con una sesión `ADMIN`, abre `/admin` para filtrar el historial, devolver cartas, enviar avisos y consultar o confirmar el reparto semanal. Las 28 pruebas pasan, incluidas las de concurrencia y doble reparto pendientes de Fase 2. No hubo commit, push ni despliegue de Fase 5.
+```powershell
+corepack pnpm lint
+corepack pnpm typecheck
+corepack pnpm exec vitest run --maxWorkers=1
+corepack pnpm build
+```
 
-En staging está confirmado el horario del cron, no un reparto real: no hay temporada activa ni lotes `CRON`. La [bitácora de Fase 5](../Documentacion/bitacoras/2026-11-20-fase5-administracion-reparto.md) separa las pruebas locales de las consultas remotas. La Fase 6 (catálogo, QA en dispositivos físicos y producción) no está autorizada. Véase la [hoja de ruta](./docs/10-roadmap-and-execution-plan.md).
+Las cuentas de semilla (`db/seed/dev.seed.ts`) **solo se utilizan en local**. Para cualquier modificación o despliegue consulta [`docs/12-manual-mantenimiento-actual.md`](./docs/12-manual-mantenimiento-actual.md) y [`docs/13-manual-mantenimiento-final.md`](./docs/13-manual-mantenimiento-final.md).
