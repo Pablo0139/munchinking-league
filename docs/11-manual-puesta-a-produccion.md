@@ -241,7 +241,7 @@ const rawPassword = randomBytes(18).toString('base64url'); // guardar en gestor 
 
 const salt = randomBytes(16);
 const hash = pbkdf2Sync(rawPassword, salt, 100000, 32, 'sha256').toString('hex');
-const passwordHash = 'pbkdf2_sha256$100000$' + salt.toString('hex') + '$' + hash;
+const passwordHash = ['pbkdf2_sha256', '100000', salt.toString('hex'), hash].join(String.fromCharCode(36));
 
 const now = new Date().toISOString();
 const leagueId = randomUUID();

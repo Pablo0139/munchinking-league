@@ -265,11 +265,11 @@ Cada receta enumera **todos los ficheros que hay que tocar** y **cómo verificar
 
 - **Crear un mánager:** entrar en `https://develop.munchinking-league.pages.dev/admin#altas`.
 - **Cambiar la propia contraseña:** entrar en `/profile → Cambiar contraseña`.
-- **Restablecer la contraseña olvidada de un usuario (no hay reset por email):** generar un nuevo hash `PBKDF2-SHA256` y revocar sus sesiones activas en D1:
+- **Restablecer la contraseña olvidada de un usuario (no hay reset por email):** generar un nuevo hash `PBKDF2-SHA256` (usando `String.fromCharCode(36)` para evitar que PowerShell expanda `$100000`) y revocar sus sesiones activas en D1:
   ```powershell
   $env:NODE_USE_SYSTEM_CA = '1'
-  $HASH = node -e "const c=require('crypto');const s=c.randomBytes(16);const h=c.pbkdf2Sync(process.argv[1],s,100000,32,'sha256').toString('hex');console.log('pbkdf2_sha256$100000$'+s.toString('hex')+'$'+h)" "NuevaClaveTemporal"
-  corepack pnpm exec wrangler d1 execute munchinking-db-staging --remote --env staging --command "UPDATE user SET password_hash = '$HASH', updated_at = datetime('now') WHERE username = 'usuario'; DELETE FROM session WHERE user_id = (SELECT id FROM user WHERE username = 'usuario');"
+  $HASH = node -e "const c=require('crypto');const s=c.randomBytes(16);const h=c.pbkdf2Sync(process.argv[1],s,100000,32,'sha256').toString('hex');console.log(['pbkdf2_sha256','100000',s.toString('hex'),h].join(String.fromCharCode(36)))" "NuevaClaveTemporal"
+  corepack pnpm exec wrangler d1 execute munchinking-db-staging --remote --env staging --command "UPDATE user SET password_hash = '$HASH', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE username = 'usuario'; DELETE FROM session WHERE user_id = (SELECT id FROM user WHERE username = 'usuario');"
   ```
 - **Desactivar/reactivar un mánager:**
   ```powershell

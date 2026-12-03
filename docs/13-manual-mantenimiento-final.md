@@ -169,7 +169,7 @@ corepack pnpm exec wrangler d1 execute munchinking-db --remote --env production 
 - **Recuperación de contraseña olvidada (por el ADMIN):**
   ```powershell
   $env:NODE_USE_SYSTEM_CA = '1'
-  $HASH = node -e "const c=require('crypto');const s=c.randomBytes(16);const h=c.pbkdf2Sync(process.argv[1],s,100000,32,'sha256').toString('hex');console.log('pbkdf2_sha256$100000$'+s.toString('hex')+'$'+h)" "ClaveTemporalUnica"
+  $HASH = node -e "const c=require('crypto');const s=c.randomBytes(16);const h=c.pbkdf2Sync(process.argv[1],s,100000,32,'sha256').toString('hex');console.log(['pbkdf2_sha256','100000',s.toString('hex'),h].join(String.fromCharCode(36)))" "ClaveTemporalUnica"
   corepack pnpm exec wrangler d1 execute munchinking-db --remote --env production --command "UPDATE user SET password_hash = '$HASH', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE username = '<usuario>'; DELETE FROM session WHERE user_id = (SELECT id FROM user WHERE username = '<usuario>');"
   ```
   Entregar la clave por canal privado y pedir al usuario que la cambie en `/profile`.
